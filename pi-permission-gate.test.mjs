@@ -508,6 +508,14 @@ describe("config plumbing", () => {
 		assert.match(extensionSource, /formatEmptyResponseDetail\(response\)/);
 	});
 
+	it("classifyCommand accepts sessionId and reaches complete() via the options spread", () => {
+		// Session-affinity gateways (OpenCode) reject requests lacking
+		// x-opencode-session with 400 MissingSessionID; pi-ai derives that
+		// header from options.sessionId.
+		assert.match(extensionSource, /maxRetryDelayMs\?: number; sessionId\?: string/);
+		assert.match(extensionSource, /modelRegistry\.complete\(model, context, \{\s*\.\.\.options,\s*\n\s*signal,\s*\n\s*\}\)/);
+	});
+
 	it("fallback allow/block branches log errDetail as errorDetail", () => {
 		assert.match(
 			extensionSource,
@@ -625,6 +633,12 @@ describe("CWD-aware system prompt content", () => {
 
 	it("passes ctx.cwd to classifyCommand", () => {
 		assert.match(extensionSource, /classifyCommand\(\s*command,\s*ctx\.cwd/);
+	});
+
+	it("forwards the pi session id into classifyCommand", () => {
+		// Same id chat turns route with; harmless to providers without
+		// session semantics.
+		assert.match(extensionSource, /sessionId: ctx\.sessionManager\.getSessionId\(\),/);
 	});
 
 	it("tells LLM that CWD-scoped deletions are low risk", () => {

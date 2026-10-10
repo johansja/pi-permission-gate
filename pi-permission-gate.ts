@@ -667,7 +667,7 @@ async function classifyCommand(
 	model: Model<Api>,
 	modelRegistry: ModelRegistry,
 	signal: AbortSignal | undefined,
-	options: { maxTokens?: number; temperature?: number; reasoningEffort?: ThinkingLevel; timeoutMs?: number; maxRetries?: number; maxRetryDelayMs?: number },
+	options: { maxTokens?: number; temperature?: number; reasoningEffort?: ThinkingLevel; timeoutMs?: number; maxRetries?: number; maxRetryDelayMs?: number; sessionId?: string },
 ): Promise<{ verdict: Verdict; rawResponse: string }> {
 	// Fallback to process CWD if ctx.cwd is missing
 	if (!cwd) {
@@ -694,7 +694,9 @@ async function classifyCommand(
 	// and timeout-retry (ADR 0005). reasoningEffort is honored by the
 	// openai-completions adapter (thinkingLevelMap[reasoningEffort] →
 	// reasoning_effort) — unlike the plain `reasoning` key, which that
-	// adapter silently drops.
+	// adapter silently drops. sessionId crosses the same spread so session-
+	// affinity gateways (OpenCode) route the request — see CONTEXT.md
+	// (classifier session affinity).
 	const response = await modelRegistry.complete(model, context, {
 		...options,
 		signal,
@@ -1045,6 +1047,7 @@ export default function (pi: ExtensionAPI) {
 						timeoutMs: providerRetry.timeoutMs,
 						maxRetries: providerRetry.maxRetries,
 						maxRetryDelayMs: providerRetry.maxRetryDelayMs,
+						sessionId: ctx.sessionManager.getSessionId(),
 						...(temperature !== undefined && { temperature }),
 						...(settings.reasoningEffort !== undefined && { reasoningEffort: settings.reasoningEffort }),
 					},

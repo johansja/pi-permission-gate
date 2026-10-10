@@ -6,6 +6,10 @@
 
 `ctx.modelRegistry.complete()` calls made by extensions (this gate's classifier included) do **not** inherit the session's `defaultThinkingLevel` from `settings.json` — that field routes the agent-harness turn loop only. The classifier also sets no `reasoning` of its own: `complete()` routes to the provider's `stream`, which never reads `options.reasoning` (only `streamSimple` maps reasoning → `reasoningEffort` via `clampThinkingLevel`, and the extension-facing `ModelRegistry` does not expose it). The classifier therefore always runs the model's intrinsic reasoning behavior, bounded by `permissionGate.maxTokens`. Contrast: interactive chat turns DO honor `defaultThinkingLevel` (their streamFn is `streamSimple`). The `reasoning` drop is option-specific, not a general `complete()` filter: `temperature` is read by every adapter's plain `stream` path (openai-completions `buildParams` sets `params.temperature` when defined; `prepareRequest` forwards option keys), so `permissionGate.temperature` reaches the wire on `complete()` calls.
 
+### classifier session affinity
+
+The gate forwards `sessionId: ctx.sessionManager.getSessionId()` into its `complete()` options. pi-ai's `opencode`/`opencode-go` providers inject `x-opencode-session` only when `options.sessionId` is set (`withOpenCodeSessionHeader` wraps their API adapters), and `ModelRuntime.prepareRequest` forwards options verbatim — no id, no header. The OpenCode gateways then reject the classification with 400 `MissingSessionID`, surfacing as `Permission gate error` plus the configured fallback. Unaffected paths: chat turns (pi's agent loop stamps `x-opencode-session` + `x-opencode-client: pi` via `mergeProviderAttributionHeaders`) and providers without session semantics, which ignore the option.
+
 ### pi permission-gate approaches
 
 The pi package ecosystem has multiple permission-gate packages. This package is positioned against the siblings by *approach*:
